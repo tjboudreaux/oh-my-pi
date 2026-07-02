@@ -139,7 +139,9 @@ async function main() {
 		const rewindReportTexts = rewindReportEntries
 			.map(entry => (typeof entry.content === "string" ? entry.content : ""))
 			.filter(text => text.length > 0);
-		const branchSummaryHasReport = branchSummaries.some(summary => rewindReportTexts.includes(summary.summary));
+		const branchSummaryHasReport = branchSummaries.some(summary =>
+			rewindReportTexts.some(text => text.includes(summary.summary)),
+		);
 		const lastAssistant = getLastAssistant(messages);
 		const lastAssistantText = lastAssistant ? extractText(lastAssistant) : "";
 		const lastAssistantStopReason = lastAssistant?.stopReason ?? "(none)";

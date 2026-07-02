@@ -10,6 +10,8 @@ import { AgentSession } from "@oh-my-pi/pi-coding-agent/session/agent-session";
 import { AuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-storage";
 import { convertToLlm } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
+import type { ToolSession } from "@oh-my-pi/pi-coding-agent/tools";
+import { RewindTool } from "@oh-my-pi/pi-coding-agent/tools/checkpoint";
 import { TempDir } from "@oh-my-pi/pi-utils";
 
 const checkpointSchema = z.object({ goal: z.string() });
@@ -157,6 +159,14 @@ describe("AgentSession checkpoint rewind branch context", () => {
 			finalCall.context.messages.some(message => message.role === "toolResult" && message.toolName === "rewind"),
 		).toBe(false);
 
+		// The framed rewind-report must tell the model the checkpoint is CLOSED so the
+		// post-rewind turn does not re-call rewind (which would error: no active checkpoint).
+		const reportMessage = finalCall.context.messages[reportIndex];
+		if (!reportMessage) throw new Error("Expected framed rewind-report message");
+		const reportText = messageText(reportMessage);
+		expect(reportText).toContain("<checkpoint-complete>");
+		expect(reportText).toContain("Do NOT call `rewind` again");
+
 		const activeRoles = session.messages.map(message => message.role);
 		expect(activeRoles).toEqual(["user", "assistant", "toolResult", "branchSummary", "custom", "assistant"]);
 		expect(activeRoles).toEqual(session.sessionManager.buildSessionContext().messages.map(message => message.role));
@@ -165,5 +175,21 @@ describe("AgentSession checkpoint rewind branch context", () => {
 		const finalThinking = finalAssistant.content.find((block): block is ThinkingContent => block.type === "thinking");
 		expect(finalThinking?.thinking).toBe("answer after rewind");
 		expect(finalThinking?.thinkingSignature).toBe("sig_after_rewind");
+	});
+});
+
+describe("RewindTool without an active checkpoint", () => {
+	it("errors with self-recovering guidance instead of a bare failure", async () => {
+		const session = { taskDepth: 0, getCheckpointState: () => undefined } as unknown as ToolSession;
+		const tool = new RewindTool(session);
+		try {
+			await tool.execute("call_1", { report: "some findings" });
+			throw new Error("Expected rewind to throw without an active checkpoint");
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			expect(message).toContain("No active checkpoint");
+			expect(message).toContain("do NOT retry");
+			expect(message).toContain("continue the task");
+		}
 	});
 });

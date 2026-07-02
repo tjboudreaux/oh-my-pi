@@ -11,3 +11,4 @@ Requirements:
 Behavior:
 - If no checkpoint is active, this tool errors.
 - On success, the session rewinds and keeps your report as retained context.
+- A successful rewind CLOSES the checkpoint. Calling `rewind` again afterwards errors — after a rewind, continue the task.

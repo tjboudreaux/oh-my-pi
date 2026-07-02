@@ -123,7 +123,9 @@ export class RewindTool implements AgentTool<typeof rewindSchema, RewindToolDeta
 			throw new ToolError("Checkpoint not available in subagents.");
 		}
 		if (!this.session.getCheckpointState?.()) {
-			throw new ToolError("No active checkpoint.");
+			throw new ToolError(
+				"No active checkpoint. If a rewind just completed, the checkpoint is already closed and the context was rewritten — do NOT retry; continue the task.",
+			);
 		}
 		const report = params.report.trim();
 		if (report.length === 0) {

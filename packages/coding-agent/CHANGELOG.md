@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- Fixed the post-rewind context inviting a second `rewind` call: the retained rewind report is now framed as a closed-checkpoint notice, and the no-active-checkpoint error tells the model to continue instead of retrying. ([#4187](https://github.com/can1357/oh-my-pi/issues/4187))
 - Fixed task.maxConcurrency being breachable when a queued spawn was cancelled: the spawn path could release a semaphore permit it never acquired, letting a later task start while the cap was saturated.
 - Fixed session exit diagnostics recording signal and crash exits (SIGTERM, SIGHUP, uncaught exceptions) as a normal "dispose": the postmortem teardown now threads the real reason into session disposal.
 - Fixed the subagent yield-label guard ignoring JTD discriminator (oneOf) output schemas, which let stale incremental labels pass into successful results when final validation was skipped after retries.
